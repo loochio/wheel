@@ -1,0 +1,7 @@
+.build
+build
+builds
+.vs
+*.exe
+*.pdb
+art
