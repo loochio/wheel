@@ -1,0 +1,333 @@
+// index.clml - the root clip
+<clip version=1>
+	<title>My Clip</title>
+	<scene>
+		<entity class="bomb1" pos=[0,0,0]>
+			<img src="images/bomb.png">
+			<script>
+				print("this is a test lua script")
+			</script>
+		</entity>
+
+		<entity class="human" pos=[20,0,0] scale=[2,2,2]>
+			<img src="images/human.png">
+			<script src="scripts/test.lua"/>
+		</entity>
+
+		<entity class="bug" pos=[50,0,0]>
+			<clip src="clips/bug.clml">
+		</entity>
+
+		<entity class="bug_spawner">
+			<script src="scripts/bug_spawner.lua"/>
+		</entity>
+	</scene>
+</clip>
+
+
+// bug.clml
+<clip version=1>
+	<title>My Clip</title>
+	<script>
+		print("ima bug")
+	</script>
+	<scene>
+		// optional vec2 formatting, rotation in degrees
+		<entity class="antena_left" pos=[10,10] rotation=30 pivot=[0,5]>
+			<img src="images/antena.png">
+		</entity>
+		<entity class="antena_right" pos=[-10,10] rotation=-30 pivot=[0,5]>
+			<img src="images/antena.png">
+		</entity>
+	</scene>
+</clip>
+
+
+//bug_spawner.lua
+print("ima bug spawner script")
+
+// add_to_scene(class) defined in browser
+bug_ref = entity_create("bug")
+
+// destroys by ref
+entity_destroy(bug_ref)
+
+
+
+// ~~ VERSION 2 bug spawner ~~~
+// does this require css?
+
+//index.clml
+<clip version=2>
+	<title>My Clip</title>
+	<clip id="bomb1" pos=[0,0,0]>
+		<img src="images/bomb.png">
+		<script>
+			print("this is a test lua script for bomb")
+		</script>
+	</clip>
+
+	// allow for shorthand format <clip .. />
+	<clip src="clips/bug.clml id="bug" pos=[50,0,0] />
+
+	<clip src="clips/bug_spawner.clml id="bug_spawner"/>
+</clip>
+
+//clips/bug.clml
+<clip version=2>
+	<clip id="bug">
+		<img src="images/bug.png">
+		<script>
+			print("i do bug things")
+
+			function update(dt)
+				local x = clip.getX()
+				local y = clip.getY()
+				print("bomb "..x..","..y)
+			end
+		</script>
+	</clip>
+</clip>
+
+//clips/bug_spawner.clml
+<clip version=2>
+	<img src="images/spawner.png">
+	<script>
+		print("i spawn bugs")
+		local timer = 0
+
+		function update(dt)
+			timer += dt
+			if timer > 10
+				timer = 0
+				// add_clip(target_clip, clip url)
+				add_clip(root_clip, "clips/bug.clml")
+		end
+	</script>
+</clip>
+
+
+// ~~ VERSION 3 ~~~
+// meta data for previews
+
+<clip version 3>
+	<meta property="og:title" content="My Article Title">
+	<meta property="og:description" content="Short summary here">
+	<meta property="og:image" content="https://example.com/image.jpg">
+	<meta property="og:url" content="https://example.com/page">
+</clip>
+
+
+
+// ~~ VERSION 4 clip expansion, kinda like macros ~~~
+
+
+//clips/bug.clml
+<clip>
+	<img src="images/bug.png">
+</clip>
+
+//index.clml
+<clip>
+	<clip src="clips/bug.clml id="bug"/>
+	<clip src="clips/bug.clml id="bug2" pos=[50,50]/>
+	<clip src="clips/bug.clml id="bug3" pos=[100,50]/>
+</clip>
+
+
+
+^^^^^ THIS ^^^^^^
+VVVVV EXPANDS TO VVVVV
+
+
+//index.clml
+<clip>
+	<clip id="bug">
+		<img src="images/bug.png">
+	</clip>
+	<clip id="bug2">
+		<img src="images/bug.png">
+	</clip>
+	<clip id="bug3">
+		<img src="images/bug.png">
+	</clip>
+</clip>
+
+
+
+// ~~ VERSION 5  script with custom params ~~~
+The idea is that we'd exec (or add to lua stack) the variables declared in the <script ..> tag.
+@SECURITY entering cross site scripting territory
+
+
+
+//scripts/external.lua
+local a = external_a
+print("external_a set to "..a)
+
+<clip>
+	<script external_a=10>
+		local a = external_a
+		print("external_a set to "..a)
+	</script>
+</clip>
+
+
+
+// ~~ VERSION 5.1 script expansion ~~~
+
+<clip>
+	<script src="scripts/external.lua" external_a=10/>
+</clip>
+
+~~ EXPANDS TO
+
+<clip>
+	<script external_a=10>
+		local a = external_a
+		print("external_a set to "..a)
+	</script>
+</clip>
+
+
+~~ OR EXPANDS TO
+
+$string = """ 
+<script external_a=10>
+	local a = external_a
+	print("external_a set to "..a)
+</script>
+"""
+
+<clip>
+	$string
+</clip>
+
+
+
+
+// ~~ VERSION timeline ~~~
+// Clip v1a and v1b are identical. "start" and "end" default to 0.
+
+// clip v1a
+<clip>
+	<frame>
+		<img src="images/bug.png">
+	</frame>
+</clip>
+
+// clip v1b
+<clip>
+	<frame start=0 end=0> 
+		<img src="images/bug.png">
+	</frame>
+</clip>
+
+
+// ~~ VERSION 2 timeline - single <layer> ~~~
+// fps defined in <clip>
+// browser determines play rate from there
+//
+// Will probably need to determine rules for parent fps vs child fps, rules for overriding/inheriting
+// child inherits ALL parent <clip> properties by default.
+
+// clip 
+//  0   1   2   3   4
+// [X] [ ] [ ] [ ] [ ] advance playhead 1 frame every 1/30 sec
+// [ ] [X] [ ] [ ] [ ] 
+// [ ] [ ] [X] [ ] [ ] 
+// [ ] [ ] [ ] [X] [ ] 
+// [ ] [ ] [ ] [ ] [X] 
+// [X] [ ] [ ] [ ] [ ] loop by default
+
+<clip fps=30>
+	<layer start=0 end=4>
+		<img src="images/bug.png">
+		<img src="images/bug.png" pos=[20,20]>
+	</layer>
+</clip>
+
+
+// ~~ VERSION 3 timeline - multiple <layer> ~~~
+
+// clip 
+//  0   1   2   3   4
+// [B] [ ] [ ] [ ] [ ] advance playhead 1 frame every 1/30 sec
+// [ ] [HB] [ ] [ ] [ ] 
+// [ ] [ ] [HB] [ ] [ ] 
+// [ ] [ ] [ ] [HB] [ ] 
+// [ ] [ ] [ ] [ ] [B] 
+// [X] [ ] [ ] [ ] [ ] loop by default
+
+<clip fps=30>
+	<layer start=0 end=5>
+		<img src="images/bug.png">
+	</layer>
+	<layer start=1 end=3>
+		<img src="images/human.png">
+	</layer>
+</clip>
+
+
+
+// ~~ VERSION 4 timeline - <layer> with frame ranges ~~~
+
+// clip 
+//  0   1   2   3   4
+// [B] [ ] [ ] [ ] [ ] advance playhead 1 frame every 1/30 sec
+// [ ] [B] [ ] [ ] [ ] 
+// [ ] [ ] [ ] [ ] [ ] 
+// [ ] [ ] [ ] [B] [ ] 
+// [ ] [ ] [ ] [ ] [B] 
+// [B] [ ] [ ] [ ] [ ] loop by default
+
+
+// skip frame 2
+<clip fps=30>
+	<layer frames=[(0,1), (3,4)]>
+		<img src="images/bug.png">
+	</layer>
+</clip>
+
+
+
+
+
+
+// ~~ VERSION 1 game levels, dynamically load and unload clips ~~~
+// load a clip if active=true
+// active=true is default
+//
+// isn't this the same as scripts calling create(..) and destroy(..) ?
+// see above: "VERSION 2 bug spawner"
+//
+// slightly different if we consider loading times.
+// this version loads everything up front.
+// create("level.clip") would dynamiclly load resources
+
+
+<clip>
+	<clip id="lvl0" active=true src="levels/level_0.clip"/>
+	<clip id="lvl1" active=false src="levels/level_1.clip"/>
+
+	<button onclick="script/next_level.lua">
+		next level
+	</button>
+</clip>
+
+//script/next_level.lua
+lv10 = get_clip("lvl0")
+lv10.active = false
+lvl1 = get_clip("lvl1")
+lvl1.active = true
+
+
+
+// ~~ UI ~~~
+
+<clip>
+<ui>
+this is some flat text
+here is an auto new line
+</ui>
+</clip>
