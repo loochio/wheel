@@ -7,10 +7,8 @@ main_cfg := EngineConfig.{
 	y = 100,
 	window_width = 1920,
 	window_height = 1080,
-	aspect = 640. / 480.,
+	aspect = 1920. / 1080.,
 	bg_color = Vector4.{0.11, 0.11, 0.11, 1},
-	world_width = 640,
-	world_height = 480,
 
 	font = "OpenSans-BoldItalic.ttf",
 

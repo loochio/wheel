@@ -1,5 +1,4 @@
 // engine.jai - Portable chunk between projects
-// 
 // v12 - 2 Dec 2026
 
 #import "Basic";
@@ -27,8 +26,6 @@
 // Initial engine configs passed in when starting the main exe.
 EngineConfig :: struct {
 	name : string = "Default";
-	world_width := 640;
-	world_height := 480;
 	window_width := 640;
 	window_height := 480;
 	aspect : float; 
@@ -255,11 +252,14 @@ app_resize_viewport :: () {
 }
 
 get_window_aspect_scale :: () -> float {
+	//@TODO hardcoded world_height, width probably can be more dynamic with camera settings
 	if app.aspect > cfg.aspect {
-		return app.height / cast(float)cfg.world_height;
+		WORLD_HEIGHT :: 480.0;
+		return app.height / WORLD_HEIGHT;
 	}
 	else {
-		return app.width / cast(float)cfg.world_width;
+		WORLD_WIDTH :: 640.0;
+		return app.width / WORLD_WIDTH;
 	}
 }
 
