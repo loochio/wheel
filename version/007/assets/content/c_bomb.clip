@@ -1,0 +1,10 @@
+type=Clip
+version=1
+end
+layers=1
+frames=1
+[Entity]
+label=bomb1
+pos=0,0,0
+rid=t_bomb
+script=bomb.lua

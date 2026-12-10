@@ -1,0 +1,41 @@
+type=Clip
+version=1
+end
+script=bomb.lua
+layers=1
+frames=1
+
+[Entity]
+label=bomb1
+pos=0,0,0
+texture=t_bomb
+
+
+{ //parse - begin object A (layer)
+	type=layer
+	layer="my layer"
+	{ // parse frame
+		type=frame
+		start=0
+		end=0
+		{ // parse entity
+			type=entity
+			guid=c_bomb // clip guid
+			label=bomb1
+			pos=0,0,0
+			texture=t_bomb
+		}
+		{
+			type=entity
+			label=bomb2
+			pos=0,0,0
+			texture=t_bomb
+		}
+		{
+			type=entity
+			label=bomb3
+			pos=0,0,0
+			texture=t_bomb
+		}
+	}
+} //parse - close object A
