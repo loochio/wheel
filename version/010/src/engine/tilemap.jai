@@ -249,8 +249,7 @@ gfx_draw_tilemap :: (tilemap_id : s64, slice : u8, window_pos : Vector2, scale :
     p1 := window_pos + h - v;
     p2 := window_pos + h + v;
     p3 := window_pos - h + v;
-    //@TODO texture shader
-	//gfx_set_shader(*texture, shader);
+	gfx_set_shader(*texture_asset.texture);
 
     gfx_draw_quad(p0, p1, p2, p3, tint, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
 }

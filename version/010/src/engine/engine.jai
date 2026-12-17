@@ -1,6 +1,6 @@
 // engine.jai - Portable chunk between projects
-// 
-// v12 - 2 Dec 2026
+// v010 - 10 Dec 2026
+// SDL, imgui port
 
 #import "Basic";
 #import "System";
@@ -28,7 +28,7 @@ EngineConfig :: struct {
 	name : string = "Default";
 	window_x : s32 = 0;
 	window_y : s32 = 0;
-	window_width : s32 = 640;
+	window_width : s32 = 640; //@TODO remove
 	window_height : s32 = 480;
 	
 	aspect : float; 
@@ -75,9 +75,6 @@ EngineApp :: struct {
 	
 	// Input
 	mouse_pos_window : Vector2;
-	//input_mod_ctrl := false; @CLEAN
-	//input_mod_alt := false;
-	//input_mod_shift := false;
 	ui_hit_this_frame := false;
 
 	// rendering
@@ -97,11 +94,8 @@ EngineApp :: struct {
 	active_plugin : *EnginePlugin;
 
 	// ui
-	//@CLEAN font : *Dynamic_Font;
 	font_factor := 0.025;
 	font_height := 0;
-	//@CLEAN current_theme: s32 = xx Default_Themes.Blood_Vampire;
-	//@CLEAN theme: Overall_Theme;
 
 	debug_ui_enabled := true;
 }
@@ -112,6 +106,13 @@ engine_init :: (in_config : EngineConfig) {
 	cfg = in_config;
 
 	SDL_Init(SDL_INIT_VIDEO);
+
+	// GL attributes must be set before the window / context are created.
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, xx SDL_GL_CONTEXT_PROFILE_CORE);
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+
 	window := SDL_CreateWindow("Engine SDL", 
 		cfg.window_x, //SDL_WINDOWPOS_CENTERED, 
 		cfg.window_y, //SDL_WINDOWPOS_CENTERED, 
@@ -124,7 +125,6 @@ engine_init :: (in_config : EngineConfig) {
     }
 
     log("Successfully created SDL window.");
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, xx SDL_GL_CONTEXT_PROFILE_CORE);
 
     gl_context := SDL_GL_CreateContext(window);
     if !gl_context {
@@ -133,12 +133,9 @@ engine_init :: (in_config : EngineConfig) {
     }
 
     gl_load(*gl, SDL_GL_GetProcAddress);
+    SDL_GL_SetSwapInterval(ifx cfg.vsync then cast(s32)1 else cast(s32)0);
 	
 	gfx_init();
-	//@TODO dynamically set vsync
-	//if !cfg.vsync {
-	//	wglSwapIntervalEXT(0);
-	//}
 
 	imgui_context := ImGui.CreateContext();
 	ImGui_ImplSdl_Init(window);
@@ -167,6 +164,15 @@ engine_init :: (in_config : EngineConfig) {
             if event.type == SDL_QUIT {
             	app.quit = true;
             }
+            if event.type == SDL_WINDOWEVENT 
+            	&& event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED
+            	&& event.window.windowID == SDL_GetWindowID(window) 
+        	{
+        		app.width = event.window.data1;
+        		app.height = event.window.data2;
+        		app_resize_viewport();
+        		//@TODO SDL port engine_ui_resize();
+        	}
             if event.type == SDL_WINDOWEVENT 
             	&& event.window.event == SDL_WINDOWEVENT_CLOSE 
             	&& event.window.windowID == SDL_GetWindowID(window) 
@@ -205,11 +211,12 @@ engine_init :: (in_config : EngineConfig) {
 
 		// ~~~ rendering ~~~ 
 		ImGui.Render();
-        glViewport(0, 0, xx app.width, xx app.height);
         glClearColor(app.clear_color.x, app.clear_color.y, app.clear_color.z, app.clear_color.w);
         glClear(GL_COLOR_BUFFER_BIT);
 
+        gfx_begin_frame(xx app.width, xx app.height);
         app.active_plugin.proc_render(app.time_dt);
+        gfx_end_frame();
         ImGui_ImplSdl_RenderDrawLists(ImGui.GetDrawData());
         
         SDL_GL_SwapWindow(window);
@@ -229,6 +236,7 @@ engine_init :: (in_config : EngineConfig) {
 
 	ImGui_ImplSdl_Shutdown();
     ImGui.DestroyContext(imgui_context);
+    gfx_deinit();
 
 	SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);
@@ -484,10 +492,7 @@ texture_load_from_src :: (tx : *TextureAsset) {
 
 load_raw_texture :: (name : string, out : *Texture) -> bool{
 	path := tprint("%/%", paths.img, name);
-
-	//@TODO SDL port
-	//return texture_load_from_file(out, path);
-	return false;
+	return gfx_texture_load_file(out, path);
 }
 
 texture_rename :: (tx : *TextureAsset, guid : string) {

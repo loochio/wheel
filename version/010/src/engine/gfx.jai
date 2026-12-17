@@ -2,6 +2,7 @@
 // 2 Dec 2026
 
 #import "GL";
+#import "stb_image";
 
 // ported from Simp/immediate.jai
 GfxVertex :: struct {
@@ -16,19 +17,26 @@ GfxVertex :: struct {
 }
 
 GfxState :: struct {
-	MAX_VERTICES :: 2400;
+	MAX_VERTICES :: 6 * 2048;
     vertices : [MAX_VERTICES] GfxVertex;
     vertex_count : s32 = 0;
+
+    shader : Shader;
+    white_texture : Texture;	// 1x1 white, used for solid colors so everything shares one shader
+    bound_texture : GLuint;		// gl handle of the texture the pending batch uses
+    vao : GLuint;
+    vbo : GLuint;
+    ready := false;				// gfx_init succeeded
+    in_frame := false;			// between gfx_begin_frame and gfx_end_frame
 }
 gfxstate : GfxState;
 
-
-//@TODO SDL port, not used yet
 Shader :: struct {
 	gl_handle : GLuint;
+	loc_proj : GLint = -1;
+	loc_texture : GLint = -1;
 }
 
-//@TODO SDL port, not used yet
 Texture :: struct {
     gl_handle : GLuint;
     width : s32 = 1;
@@ -45,16 +53,200 @@ Texture :: struct {
     //using specific: Texture_Platform_Specific;
 }
 
+GFX_VERTEX_SRC :: #string END
+#version 330 core
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec4 a_color;
+layout(location = 2) in vec2 a_uv0;
+uniform mat4 u_proj;
+out vec4 v_color;
+out vec2 v_uv;
+void main() {
+	v_color = a_color;
+	v_uv = a_uv0;
+	gl_Position = u_proj * vec4(a_pos, 1.0);
+}
+END
+
+GFX_FRAGMENT_SRC :: #string END
+#version 330 core
+in vec4 v_color;
+in vec2 v_uv;
+uniform sampler2D diffuse_texture;
+out vec4 frag_color;
+void main() {
+	frag_color = texture(diffuse_texture, v_uv) * v_color;
+}
+END
+
+// Requires a current GL context with functions loaded (gl_load).
 gfx_init :: () {
 	gfxstate = .{};
 
-	//@TODO SDL port
-	//set_render_target(window_type);
-//
-	////@TODO put behind a runtime config, not sure what that default value needs to be
-	//if !cfg.vsync {
-	//	wglSwapIntervalEXT(0);
-	//}
+	if !gfx_shader_compile(*gfxstate.shader, GFX_VERTEX_SRC, GFX_FRAGMENT_SRC, "gfx_default") {
+		log_error("gfx_init: default shader failed to build, 2D rendering is disabled.");
+		return;
+	}
+
+	// vertex buffer, layout mirrors GfxVertex (uv1 is skipped over by the stride)
+	glGenVertexArrays(1, *gfxstate.vao);
+	glBindVertexArray(gfxstate.vao);
+	glGenBuffers(1, *gfxstate.vbo);
+	glBindBuffer(GL_ARRAY_BUFFER, gfxstate.vbo);
+	glBufferData(GL_ARRAY_BUFFER, GfxState.MAX_VERTICES * size_of(GfxVertex), null, GL_DYNAMIC_DRAW);
+
+	stride : GLsizei = size_of(GfxVertex);
+	off_color : s64 = size_of(Vector3);
+	off_uv0 : s64 = off_color + size_of(Vector4);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, xx 0);
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, xx off_color);
+	glEnableVertexAttribArray(2);
+	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, xx off_uv0);
+
+	white : [4] u8 = .[255, 255, 255, 255];
+	gfx_texture_upload(*gfxstate.white_texture, white.data, 1, 1);
+
+	gfxstate.ready = true;
+}
+
+gfx_deinit :: () {
+	if !gfxstate.ready return;
+	gfx_texture_destroy(*gfxstate.white_texture);
+	glDeleteBuffers(1, *gfxstate.vbo);
+	glDeleteVertexArrays(1, *gfxstate.vao);
+	glDeleteProgram(gfxstate.shader.gl_handle);
+	gfxstate.ready = false;
+}
+
+// Call once per frame before any gfx_draw_*. Coordinates are window pixels, origin top-left, y down.
+gfx_begin_frame :: (width : s32, height : s32) {
+	if !gfxstate.ready return;
+
+	glViewport(0, 0, xx width, xx height);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	proj := orthographic_projection_matrix(0, cast(float)width, cast(float)height, 0, -1, 1);
+	proj = transpose(proj);
+
+	glUseProgram(gfxstate.shader.gl_handle);
+	glUniformMatrix4fv(gfxstate.shader.loc_proj, 1, GL_FALSE, xx *proj);
+	glUniform1i(gfxstate.shader.loc_texture, 0);
+	glBindVertexArray(gfxstate.vao);
+	glBindBuffer(GL_ARRAY_BUFFER, gfxstate.vbo);
+	glActiveTexture(GL_TEXTURE0);
+
+	gfxstate.vertex_count = 0;
+	gfxstate.bound_texture = gfxstate.white_texture.gl_handle;
+	glBindTexture(GL_TEXTURE_2D, gfxstate.bound_texture);
+	gfxstate.in_frame = true;
+}
+
+// Call once per frame after all gfx_draw_*, submits whatever is still batched.
+gfx_end_frame :: () {
+	gfx_flush();
+	gfxstate.in_frame = false;
+}
+
+gfx_shader_compile :: (shader : *Shader, vertex_src : string, fragment_src : string, name : string) -> bool {
+	vs := glCreateShader(GL_VERTEX_SHADER);
+	fs := glCreateShader(GL_FRAGMENT_SHADER);
+	defer glDeleteShader(vs);
+	defer glDeleteShader(fs);
+
+	_glShaderSource(vs, vertex_src);
+	_glShaderSource(fs, fragment_src);
+
+	status : GLint;
+	glCompileShader(vs);
+	glGetShaderiv(vs, GL_COMPILE_STATUS, *status);
+	if !status {
+		log_error("Vertex shader '%' failed to compile.", name);
+		DumpShaderInfoLog(vs, name);
+		return false;
+	}
+
+	glCompileShader(fs);
+	glGetShaderiv(fs, GL_COMPILE_STATUS, *status);
+	if !status {
+		log_error("Fragment shader '%' failed to compile.", name);
+		DumpShaderInfoLog(fs, name);
+		return false;
+	}
+
+	program := glCreateProgram();
+	glAttachShader(program, vs);
+	glAttachShader(program, fs);
+	glLinkProgram(program);
+	glGetProgramiv(program, GL_LINK_STATUS, *status);
+	if !status {
+		log_error("Shader program '%' failed to link.", name);
+		DumpProgramInfoLog(program, name);
+		glDeleteProgram(program);
+		return false;
+	}
+
+	shader.gl_handle = program;
+	shader.loc_proj = glGetUniformLocation(program, "u_proj");
+	shader.loc_texture = glGetUniformLocation(program, "diffuse_texture");
+	return true;
+}
+
+// Uploads tightly packed RGBA8 pixels. Replaces any texture previously held by 'tex'.
+gfx_texture_upload :: (tex : *Texture, pixels : *u8, width : s32, height : s32, linear := false) {
+	if tex.gl_handle != 0 gfx_texture_destroy(tex);
+
+	previous : GLint;
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, *previous);
+
+	glGenTextures(1, *tex.gl_handle);
+	glBindTexture(GL_TEXTURE_2D, tex.gl_handle);
+	filter : GLint = xx ifx linear then GL_LINEAR else GL_NEAREST;
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, xx width, xx height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+
+	glBindTexture(GL_TEXTURE_2D, cast(GLuint) previous);
+
+	tex.width = width;
+	tex.height = height;
+}
+
+gfx_texture_load_file :: (tex : *Texture, path : string, linear := false) -> bool {
+	file_data, success := read_entire_file(path);
+	if !success {
+		log_error("Unable to read texture file: %", path);
+		return false;
+	}
+	defer free(file_data);
+
+	width, height, channels : s32;
+	pixels := stbi_load_from_memory(file_data.data, xx file_data.count, *width, *height, *channels, 4);
+	if !pixels {
+		log_error("Unable to decode texture '%': %", path, to_string(stbi_failure_reason()));
+		return false;
+	}
+	defer stbi_image_free(pixels);
+
+	gfx_texture_upload(tex, pixels, width, height, linear);
+	return true;
+}
+
+gfx_texture_destroy :: (tex : *Texture) {
+	if tex.gl_handle == 0 return;
+
+	// pending quads may still reference it
+	if tex.gl_handle == gfxstate.bound_texture gfx_flush();
+
+	glDeleteTextures(1, *tex.gl_handle);
+	tex.gl_handle = 0;
 }
 
 gfx_texture_set :: (shader : *Shader, texture : *Texture) {
@@ -78,18 +270,28 @@ gfx_clear_scissor :: () {
 	//@TODO SDL port
 }
 
+// Solid colors: sample the 1x1 white texture.
 gfx_set_shader :: () {
-	//@TODO SDL port
-	//if shader== {
-	//	case .Color; 		set_shader_for_color(true);
-	//	case .ColorNoBlend; set_shader_for_color(false);
-	//}
+	gfx_bind_texture(*gfxstate.white_texture);
 }
 
 gfx_set_shader :: (texture : *Texture) {
 	assert(texture != null);
-	//@TODO SDL port
-	//set_shader_for_images(texture);
+	gfx_bind_texture(texture);
+}
+
+// A batch only holds one texture, so switching flushes what is pending.
+// Textures that failed to load fall back to white.
+gfx_bind_texture :: (texture : *Texture) {
+	if !gfxstate.in_frame return;
+
+	handle := texture.gl_handle;
+	if handle == 0 handle = gfxstate.white_texture.gl_handle;
+	if handle == gfxstate.bound_texture return;
+
+	gfx_flush();
+	glBindTexture(GL_TEXTURE_2D, handle);
+	gfxstate.bound_texture = handle;
 }
 
 gfx_put_vertex :: inline (using vertex: *GfxVertex, p: Vector2, color: Vector4, u: float, v: float) {
@@ -103,6 +305,12 @@ gfx_put_vertex :: inline (using vertex: *GfxVertex, p: Vector2, color: Vector4, 
 }
 
 gfx_flush :: () {
+	if gfxstate.vertex_count == 0 return;
+
+	if gfxstate.in_frame {
+		glBufferSubData(GL_ARRAY_BUFFER, 0, gfxstate.vertex_count * size_of(GfxVertex), gfxstate.vertices.data);
+		glDrawArrays(GL_TRIANGLES, 0, xx gfxstate.vertex_count);
+	}
 	gfxstate.vertex_count = 0;
 }
 
