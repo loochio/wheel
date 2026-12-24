@@ -124,8 +124,6 @@ engine_init :: (in_config : EngineConfig) {
         return;
     }
 
-    log("Successfully created SDL window.");
-
     gl_context := SDL_GL_CreateContext(window);
     if !gl_context {
         log_error("Could not create OpenGL context: %", to_string(SDL_GetError()));
@@ -133,8 +131,10 @@ engine_init :: (in_config : EngineConfig) {
     }
 
     gl_load(*gl, SDL_GL_GetProcAddress);
-    SDL_GL_SetSwapInterval(ifx cfg.vsync then cast(s32)1 else cast(s32)0);
-	
+
+    //@TODO move this to a dynamic settings
+    vsync := ifx cfg.vsync then cast(s32)1 else cast(s32)0;
+    SDL_GL_SetSwapInterval(vsync);
 	gfx_init();
 
 	imgui_context := ImGui.CreateContext();
@@ -153,31 +153,33 @@ engine_init :: (in_config : EngineConfig) {
 	terminal_init();
 	plugin_init_default();
 
+	winid := SDL_GetWindowID(window);
+
 	while !app.quit {
 		reset_temporary_storage();
 	
 		event: SDL_Event;
         while SDL_PollEvent(*event) {
         	ImGui_ImplSdl_ProcessEvent(*event);
+        	assert(event.window.windowID == winid);
 
         	// window quit
-            if event.type == SDL_QUIT {
-            	app.quit = true;
-            }
-            if event.type == SDL_WINDOWEVENT 
-            	&& event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED
-            	&& event.window.windowID == SDL_GetWindowID(window) 
-        	{
-        		app.width = event.window.data1;
-        		app.height = event.window.data2;
-        		app_resize_viewport();
-        		//@TODO SDL port engine_ui_resize();
-        	}
-            if event.type == SDL_WINDOWEVENT 
-            	&& event.window.event == SDL_WINDOWEVENT_CLOSE 
-            	&& event.window.windowID == SDL_GetWindowID(window) 
-        	{
-                app.quit = true;
+            if event.type == {
+            	case SDL_QUIT; 
+            		app.quit = true;
+
+            	case SDL_WINDOWEVENT; {
+            		if event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED {
+	        			app.width = event.window.data1;
+		        		app.height = event.window.data2;
+		        		app_resize_viewport();
+		        		//@TODO SDL port engine_ui_resize();
+	        		}
+
+	        		if event.window.event == SDL_WINDOWEVENT_CLOSE {
+		                app.quit = true;
+	        		}
+            	}
             }
         }
 
