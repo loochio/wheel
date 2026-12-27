@@ -56,12 +56,25 @@ EngineProc_Tick :: #type (dt : float);
 
 // Plugin configurations (ex Game, Editor, AssetEditor)
 EnginePlugin :: struct {
-	name : string;
+	name : string; 
 	proc_init 	: EngineProc;
 	proc_deinit : EngineProc;
 	proc_tick 	: EngineProc_Tick;
 	proc_render : EngineProc_Tick;
 }
+
+engine_plugin :: (name : string) -> string {
+	return tprint(#string END
+PLUGIN_% :: EnginePlugin.{
+	name        = "%", 
+	proc_init   = %_init,
+	proc_deinit = %_deinit,
+	proc_tick   = %_tick,
+	proc_render = %_render,
+}; @plugin
+END, to_upper_copy(name), name, name, name, name, name);
+}
+
 
 // Application runtime state.
 EngineApp :: struct {
@@ -147,6 +160,7 @@ engine_init :: (in_config : EngineConfig) {
 	app.clear_color = cfg.clear_color;
 	app_resize_viewport();
 
+	// systems
 	paths_init();
 	sound_init();
 	assets_init();
@@ -169,16 +183,25 @@ engine_init :: (in_config : EngineConfig) {
             		app.quit = true;
 
             	case SDL_WINDOWEVENT; {
+	        		if event.window.event == SDL_WINDOWEVENT_CLOSE {
+		                app.quit = true;
+	        		}
+
+            		// window resize
             		if event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED {
 	        			app.width = event.window.data1;
 		        		app.height = event.window.data2;
 		        		app_resize_viewport();
-		        		//@TODO SDL port engine_ui_resize();
 	        		}
+            	}
 
-	        		if event.window.event == SDL_WINDOWEVENT_CLOSE {
-		                app.quit = true;
-	        		}
+            	case SDL_KEYDOWN; {
+            		log("key down %", event.key);
+            		event.key;
+            	}
+            	case SDL_KEYUP; {
+            		event.key;
+            		log("key up %", event.key);
             	}
             }
         }
@@ -190,22 +213,6 @@ engine_init :: (in_config : EngineConfig) {
 		app.time_dt = min(time_now - app.time_prev, app.TIME_DT_MAX);
 		app.time_prev = time_now;
     	app.fps = 1.0 / app.time_dt;
-
-    	//@TODO SDL port
-		// window resizing
-		//for get_window_resizes() {
-        //    //update_window(it.window);
-        //    if it.window == app.type {
-        //        should_reinit := (it.width != app.width) || (it.height != app.height);
-        //        app.width  = it.width;
-        //        app.height = it.height;
-//
-        //        if should_reinit {
-        //        	engine_ui_resize();
-        //        	app_resize_viewport();
-        //        }
-        //    }
-        //}
 
     	update_mouse();
     	sound_update();

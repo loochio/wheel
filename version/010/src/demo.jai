@@ -1,13 +1,7 @@
 // demo plugin - ez2 w/ sdl
 // 2 Dec 2026
 
-PLUGIN_DEMO :: EnginePlugin.{
-	name = "demo",
-	proc_init 	= demo_init,
-	proc_deinit = demo_deinit,
-	proc_tick 	= demo_tick,
-	proc_render = demo_render,
-};
+#insert #run engine_plugin("demo");
 
 DemoState :: struct {
 	show_window := true;
