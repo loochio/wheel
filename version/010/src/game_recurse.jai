@@ -161,7 +161,7 @@ recurse_tick :: (dt : float) {
 	if gamestate.paused  return;
 
 	if active_sign.enabled {
-		if is_input_pressed(81) sign_hide(); //Q to hide
+		//if input_is_pressed(81) sign_hide(); //Q to hide
 		return;
 	}
 
@@ -1851,7 +1851,8 @@ player_tick_pure :: (a : *Actor, dt : float) {
     // item pickups
 	w := a.world;
 
-    if is_input_pressed(69) { //E
+{
+ //@TODO   if input_is_pressed(69) { //E
     	if a.held_item {
     		item_drop(a);
     	}
@@ -1889,9 +1890,10 @@ player_tick_pure :: (a : *Actor, dt : float) {
 		}
 	}
 
-	if is_input_pressed(81, true) && interact_target != null { //Q
-		interact(interact_target, a);
-	}
+//@TODO
+	//if input_is_pressed(81, true) && interact_target != null { //Q
+	//	interact(interact_target, a);
+	//}
 }
 
 console_interact_a :: (a : *Actor, interactor : *Actor) {

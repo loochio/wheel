@@ -23,7 +23,11 @@ sound_init :: () {
 	JaiSound.sound_player_init(.{update_from_a_thread = true});
 }
 
-sound_update :: () {
+sound_deinit :: () {
+	JaiSound.sound_player_shutdown();
+}
+
+sound_tick :: (dt : float) {
 	JaiSound.update();
 }
 

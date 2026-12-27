@@ -22,8 +22,10 @@
 #load "gfx.jai";
 #load "sound.jai";
 #load "tilemap.jai";
+#load "input.jai";
 
 // Initial engine configs passed in when starting the main exe.
+//@TODO move this all to an engine.ini file
 EngineConfig :: struct {
 	name : string = "Default";
 	window_x : s32 = 0;
@@ -171,11 +173,14 @@ engine_init :: (in_config : EngineConfig) {
 
 	while !app.quit {
 		reset_temporary_storage();
-	
+		input_frame_begin();
+
 		event: SDL_Event;
         while SDL_PollEvent(*event) {
-        	ImGui_ImplSdl_ProcessEvent(*event);
         	assert(event.window.windowID == winid);
+
+            input_poll_sdl_event(*event);
+        	ImGui_ImplSdl_ProcessEvent(*event);
 
         	// window quit
             if event.type == {
@@ -194,15 +199,6 @@ engine_init :: (in_config : EngineConfig) {
 		        		app_resize_viewport();
 	        		}
             	}
-
-            	case SDL_KEYDOWN; {
-            		log("key down %", event.key);
-            		event.key;
-            	}
-            	case SDL_KEYUP; {
-            		event.key;
-            		log("key up %", event.key);
-            	}
             }
         }
 
@@ -214,20 +210,20 @@ engine_init :: (in_config : EngineConfig) {
 		app.time_prev = time_now;
     	app.fps = 1.0 / app.time_dt;
 
-    	update_mouse();
-    	sound_update();
+    	input_tick(app.time_dt);
+    	sound_tick(app.time_dt);
    		app.active_plugin.proc_tick(app.time_dt);
 
 		// ~~~ rendering ~~~ 
 		ImGui.Render();
         glClearColor(app.clear_color.x, app.clear_color.y, app.clear_color.z, app.clear_color.w);
         glClear(GL_COLOR_BUFFER_BIT);
-
         gfx_begin_frame(xx app.width, xx app.height);
+
         app.active_plugin.proc_render(app.time_dt);
+
         gfx_end_frame();
         ImGui_ImplSdl_RenderDrawLists(ImGui.GetDrawData());
-        
         SDL_GL_SwapWindow(window);
 
 		//@TODO proper fps
@@ -238,9 +234,9 @@ engine_init :: (in_config : EngineConfig) {
 		}
 	}
 
-	log("Teardown ENGINE core\n");
-	sound_player_shutdown();
+	log("- ENGINE deinit\n");
 	app.active_plugin.proc_deinit();
+	sound_deinit();
 	assets_deinit();
 
 	ImGui_ImplSdl_Shutdown();
@@ -275,29 +271,6 @@ plugin_init_default :: () {
 	plugin_init(cfg.plugins[0].name);
 }
 
-//@TODO SDL port
-is_input_down :: (code : s64) -> bool { return false; }
-is_input_pressed :: (code : s64, consume_input := false) -> bool { return false; }
-is_input_released :: (code : s64) -> bool { return false; }
-
-//is_input_pressed :: (key : Key_Code, consume_input := false) -> bool {
-//	result := input_button_states[key] & .START != 0;
-//
-//	if result && consume_input {
-//		input_button_states[key] &= ~.START;
-//	}
-//
-//	return result;
-//}
-//
-//is_input_down :: (key : Key_Code) -> bool {
-//	return input_button_states[key] & .DOWN != 0;
-//}
-//
-//is_input_released :: (key : Key_Code) -> bool {
-//	return input_button_states[key] & .END != 0;
-//}
-
 app_resize_viewport :: () {
 	if app.height == 0 return;
 
@@ -327,16 +300,6 @@ vec_to_window :: (window_pos : Vector2) -> Vector2 {
 	result.x += app.width/2.;
 	result.y += app.height/2.;
 	return result;
-}
-
-update_mouse :: (){
-	//@TODO SDL port
-	x, y, success := 0, 0, false;
-	//x, y, success := get_mouse_pointer_position();
-	if success {
-		app.mouse_pos_window.x = cast(float)x;
-		app.mouse_pos_window.y = cast(float)(app.height - y); // invery mouse y to start at bottom
-	}
 }
 
 // ~~~~~~~ Asset Management ~~~~~~~ 
@@ -904,7 +867,7 @@ terminal_deinit :: () {
 }
 
 terminal_render :: (dt : float) {
-	if is_input_pressed(96 /*`*/)  	{ 
+	if input_is_pressed(.Tilde)  	{ 
 		terminal.enabled = !terminal.enabled;
 		terminal.id += 1;
 	}

@@ -24,6 +24,23 @@ demo_tick :: (dt : float) {
 	if demostate.show_window {
 		ImGui.ShowDemoWindow(*demostate.show_window);
 	}
+
+	if input_is_pressed(.Left) 	log("move left");
+	if input_is_pressed(.Right) log("move Right");
+	if input_is_pressed(.Up) 	log("move up");
+	if input_is_pressed(.Down) 	log("move down");
+
+	if input_is_down(.One) {
+		log("demo input: 1");
+	}
+
+	if input_is_pressed(.Two) {
+		log("demo input pressed: 2");
+	}
+
+	if input_is_released(.Three) {
+		log("demo input released: 3");
+	}
 }
 
 demo_render :: (dt : float) {
