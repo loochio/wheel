@@ -36,14 +36,13 @@ EngineConfig :: struct {
 	
 	aspect : float; 
 	clear_color := WHITE;
+	fps := 144;
 
 	//@TODO needs a bit of cleanup with how we're combining these paths across the project
 	asset_folder := "assets";
 	img_folder := "/img";
 
 	font : string;
-	fps := 144;
-	//vsync := true; @CLEAN
 
 	plugins : [] EnginePlugin;
 	startup_plugin : string;
@@ -166,7 +165,6 @@ engine_init :: (in_config : EngineConfig) {
 
     gl_load(*gl, SDL_GL_GetProcAddress);
 
-
 	for * systems {
 		if it.proc_init {
 			it.proc_init();
@@ -175,18 +173,17 @@ engine_init :: (in_config : EngineConfig) {
 		//it.flags = it.flags | .Initialized;
 	}
 
-	//@CLEAN
-	//gfx_init();
-
-	imgui_context := ImGui.CreateContext();
-	ImGui_ImplSdl_Init(window);
-	ImGui.StyleColorsClassic();
-	io := ImGui.GetIO();
-
+    // app init
 	app.width = cfg.window_width;
 	app.height = cfg.window_height;
 	app.clear_color = cfg.clear_color;
 	app_resize_viewport();
+
+	// imgui init
+	imgui_context := ImGui.CreateContext();
+	ImGui_ImplSdl_Init(window);
+	ImGui.StyleColorsClassic();
+	io := ImGui.GetIO();
 
 	plugin_init_default();
 
@@ -281,8 +278,6 @@ engine_init :: (in_config : EngineConfig) {
 	}
 
 	app.active_plugin.proc_deinit();
-
-    //gfx_deinit(); //@CLEAN
 
 	SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);

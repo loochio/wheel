@@ -125,8 +125,7 @@ terminal_tick :: (dt : float) {
 	if ImGui.Begin("Terminal") {
 		// terminal commands
 		for terminal.cmds {
-			str := to_c_string(it.cmd);
-			defer free(str);
+			str := temp_c_string(it.cmd);
 			if ImGui.Button(str) {
 				it.proc();
 			}
@@ -137,8 +136,7 @@ terminal_tick :: (dt : float) {
 		ImGui.Separator();
 		ImGui.Text("Plugins");
 		for cfg.plugins {
-			name := to_c_string(it.name);
-			defer free(name);
+			name := temp_c_string(it.name);
 			if ImGui.Button(name) {
 				plugin_init(it.name);
 			}

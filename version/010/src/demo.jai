@@ -28,8 +28,7 @@ demo_tick :: (dt : float) {
 	// list sound assets
 	ImGui.Begin("Assets - SFX");
 	for assets.sounds_table {
-		sfx := to_c_string(it.guid);
-		defer free(sfx);
+		sfx := temp_c_string(it.guid);
 		if ImGui.Button(sfx) {
 			sound_play(it.guid);
 		}
