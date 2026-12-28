@@ -4,6 +4,14 @@
 #import "GL";
 #import "stb_image";
 
+SYSTEM_GFX :: EngineSystem.{
+	name = "gfx",
+	proc_init 	= gfx_init,
+	proc_deinit = gfx_deinit,
+	proc_tick 	= gfx_tick,
+	proc_render = gfx_render,
+};
+
 // ported from Simp/immediate.jai
 GfxVertex :: struct {
     position:    Vector3;
@@ -28,6 +36,10 @@ GfxState :: struct {
     vbo : GLuint;
     ready := false;				// gfx_init succeeded
     in_frame := false;			// between gfx_begin_frame and gfx_end_frame
+
+    vsync := true;
+
+    show_debug_info := false;
 }
 gfxstate : GfxState;
 
@@ -44,7 +56,6 @@ Texture :: struct {
     depth : s32 = 1;  // 'depth' is in case this is a 3D texture.
     mipmap_count : u16 = 1;
     array_length : u16 = 1;
-    
 
 	// Copied from Simp/texture.jai
     //format: Texture_Format;
@@ -81,6 +92,7 @@ END
 
 // Requires a current GL context with functions loaded (gl_load).
 gfx_init :: () {
+	log("++ gfx init");
 	gfxstate = .{};
 
 	if !gfx_shader_compile(*gfxstate.shader, GFX_VERTEX_SRC, GFX_FRAGMENT_SRC, "gfx_default") {
@@ -108,10 +120,13 @@ gfx_init :: () {
 	white : [4] u8 = .[255, 255, 255, 255];
 	gfx_texture_upload(*gfxstate.white_texture, white.data, 1, 1);
 
+	gfx_set_vsync(gfxstate.vsync);
+
 	gfxstate.ready = true;
 }
 
 gfx_deinit :: () {
+	log("-- gfx deinit");
 	if !gfxstate.ready return;
 	gfx_texture_destroy(*gfxstate.white_texture);
 	glDeleteBuffers(1, *gfxstate.vbo);
@@ -119,6 +134,25 @@ gfx_deinit :: () {
 	glDeleteProgram(gfxstate.shader.gl_handle);
 	gfxstate.ready = false;
 }
+
+gfx_tick :: (dt : float) {
+	if input_is_pressed(.F2) gfxstate.show_debug_info = !gfxstate.show_debug_info;
+
+	if gfxstate.show_debug_info {
+		if ImGui.Begin("gfx") {
+			ImGui.Text("fps: %", app.fps);
+			ImGui.Text("vsync: %", gfxstate.vsync);
+
+			if ImGui.Button("vsync toggle") {
+				gfx_set_vsync(!gfxstate.vsync);
+			}
+
+			ImGui.End();
+		}
+	}
+}
+
+gfx_render :: (dt : float) {}
 
 // Call once per frame before any gfx_draw_*. Coordinates are window pixels, origin top-left, y down.
 gfx_begin_frame :: (width : s32, height : s32) {
@@ -312,6 +346,12 @@ gfx_flush :: () {
 		glDrawArrays(GL_TRIANGLES, 0, xx gfxstate.vertex_count);
 	}
 	gfxstate.vertex_count = 0;
+}
+
+gfx_set_vsync :: (enable : bool) {
+	gfxstate.vsync = enable;
+    value : s32 = ifx enable then cast(s32)1 else cast(s32)0;
+    SDL_GL_SetSwapInterval(value);
 }
 
 gfx_draw_quad :: (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, color := Vector4.{1,1,1,1},

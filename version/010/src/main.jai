@@ -9,12 +9,7 @@ main_cfg := EngineConfig.{
 	window_height = 480,
 	aspect = 640. / 480.,
 	clear_color = Vector4.{0.11, 0.11, 0.11, 1},
-	world_width = 640,
-	world_height = 480,
-
 	font = "OpenSans-BoldItalic.ttf",
-
-	vsync = false,
 	fps = 144,
 	
 	//startup_plugin = STARTUP_PLUGIN, // defined in build.jai

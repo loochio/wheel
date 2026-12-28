@@ -43,14 +43,10 @@ EngineConfig :: struct {
 
 	font : string;
 	fps := 144;
-	vsync := true;
+	//vsync := true; @CLEAN
 
 	plugins : [] EnginePlugin;
 	startup_plugin : string;
-
-	//@TODO remove these weird world configs
-	world_width := 640; 
-	world_height := 480;
 }
 cfg : EngineConfig;
 
@@ -80,7 +76,7 @@ END, to_upper_copy(name), name, name, name, name, name);
 
 EngineSystemFlags :: enum {
 	None 			:: 0;
-	Active 			:: 1;
+	Initialized 	:: 1;
 	TickDisabled 	:: 1 << 1;
 	RenderDisabled	:: 1 << 2;
 }
@@ -95,6 +91,7 @@ EngineSystem :: struct {
 }
 
 systems : [] EngineSystem = [
+	SYSTEM_GFX,
 	SYSTEM_INPUT,
 	SYSTEM_SOUND,
 	SYSTEM_PATHS,
@@ -169,10 +166,17 @@ engine_init :: (in_config : EngineConfig) {
 
     gl_load(*gl, SDL_GL_GetProcAddress);
 
-    //@TODO move this to a dynamic settings
-    vsync := ifx cfg.vsync then cast(s32)1 else cast(s32)0;
-    SDL_GL_SetSwapInterval(vsync);
-	gfx_init();
+
+	for * systems {
+		if it.proc_init {
+			it.proc_init();
+		}
+		//@TODO flags
+		//it.flags = it.flags | .Initialized;
+	}
+
+	//@CLEAN
+	//gfx_init();
 
 	imgui_context := ImGui.CreateContext();
 	ImGui_ImplSdl_Init(window);
@@ -183,12 +187,6 @@ engine_init :: (in_config : EngineConfig) {
 	app.height = cfg.window_height;
 	app.clear_color = cfg.clear_color;
 	app_resize_viewport();
-
-	for systems {
-		if it.proc_init {
-			it.proc_init();
-		}
-	}
 
 	plugin_init_default();
 
@@ -271,17 +269,20 @@ engine_init :: (in_config : EngineConfig) {
 
 	log("- ENGINE deinit\n");
 
-	for systems {
+	ImGui_ImplSdl_Shutdown();
+    ImGui.DestroyContext(imgui_context);
+
+	for * systems {
 		if it.proc_deinit {
 			it.proc_deinit();
 		}
+		//@TODO runtime flags
+		//it.flags = it.flags & ~.Initialized;
 	}
 
 	app.active_plugin.proc_deinit();
 
-	ImGui_ImplSdl_Shutdown();
-    ImGui.DestroyContext(imgui_context);
-    gfx_deinit();
+    //gfx_deinit(); //@CLEAN
 
 	SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);
@@ -321,10 +322,10 @@ app_resize_viewport :: () {
 
 get_window_aspect_scale :: () -> float {
 	if app.aspect > cfg.aspect {
-		return app.height / cast(float)cfg.world_height;
+		return app.height / cast(float)cfg.window_height;
 	}
 	else {
-		return app.width / cast(float)cfg.world_width;
+		return app.width / cast(float)cfg.window_width;
 	}
 }
 

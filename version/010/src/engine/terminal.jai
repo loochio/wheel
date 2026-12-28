@@ -143,7 +143,7 @@ terminal_tick :: (dt : float) {
 				plugin_init(it.name);
 			}
 		}
-		
+
 		ImGui.End();
 	}
 }
