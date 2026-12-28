@@ -4,7 +4,7 @@
 #insert #run engine_plugin("demo");
 
 DemoState :: struct {
-	show_window := true;
+	show_window := false;
 	texture : Texture;
 }
 demostate : DemoState;
@@ -24,6 +24,17 @@ demo_tick :: (dt : float) {
 	if demostate.show_window {
 		ImGui.ShowDemoWindow(*demostate.show_window);
 	}
+
+	// list sound assets
+	ImGui.Begin("Assets - SFX");
+	for assets.sounds_table {
+		sfx := to_c_string(it.guid);
+		defer free(sfx);
+		if ImGui.Button(sfx) {
+			sound_play(it.guid);
+		}
+	}
+	ImGui.End();
 
 	if input_is_pressed(.Left) 	log("move left");
 	if input_is_pressed(.Right) log("move Right");

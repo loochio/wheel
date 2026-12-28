@@ -1,5 +1,14 @@
 // input.jai
 
+SYSTEM_INPUT :: EngineSystem.{
+	name = "input",
+	proc_init 	= input_init,
+	proc_deinit = input_deinit,
+	proc_tick 	= input_tick,
+	proc_render = input_render,
+	flags = .RenderDisabled,
+};
+
 InputKeyCode :: enum u8 {
 	NONE :: 0;
 
@@ -97,11 +106,12 @@ InputKeyCode :: enum u8 {
 	Delete;
 }
 
-
 InputKeyState :: struct {
 	down 				: bool;
 	pressed_this_frame 	: bool;
 	released_this_frame : bool;
+
+	padding : bool;
 };
 
 INPUT_KEY_COUNT :: #run enum_highest_value(InputKeyCode) + 1;
@@ -169,6 +179,20 @@ input_sdl_to_keycode :: (sdlkey : SDL_Keycode) -> InputKeyCode {
 	return .NONE;
 }
 
+input_init :: () {}
+input_deinit :: () {}
+input_render :: (dt : float) { log("input rendeer"); }
+
+input_tick :: (dt : float) {
+	//@TODO SDL port
+	x, y, success := 0, 0, false;
+	//x, y, success := get_mouse_pointer_position();
+	//if success {
+	//	app.mouse_pos_window.x = cast(float)x;
+	//	app.mouse_pos_window.y = cast(float)(app.height - y); // invery mouse y to start at bottom
+	//}
+}
+
 input_frame_begin :: () {
 	for * input_state {
 		it.pressed_this_frame = false;
@@ -177,17 +201,11 @@ input_frame_begin :: () {
 }
 
 input_poll_sdl_event :: (event : *SDL_Event) {
-	//for * input_state {
-	//	//it.pressed_this_frame = false; @CLEAN
-	//	it.released_this_frame = false;
-	//}
-
 	if event.type == {
 		case SDL_KEYDOWN; {
 			keycode := input_sdl_to_keycode(event.key.keysym.sym);
 			input_state[keycode].down = true;
 			input_state[keycode].pressed_this_frame = event.key.repeat == 0;
-			//@CLEAN input_state[keycode].pressed_this_frame = ifx event.key.repeat == 1 then true else false;
 			input_state[keycode].released_this_frame = false;
 		}
 		case SDL_KEYUP; {
@@ -213,17 +231,6 @@ input_poll_sdl_event :: (event : *SDL_Event) {
 			49480}; 
 		}
 	*/
-}
-
-
-input_tick :: (dt : float){
-	//@TODO SDL port
-	x, y, success := 0, 0, false;
-	//x, y, success := get_mouse_pointer_position();
-	//if success {
-	//	app.mouse_pos_window.x = cast(float)x;
-	//	app.mouse_pos_window.y = cast(float)(app.height - y); // invery mouse y to start at bottom
-	//}
 }
 
 input_is_down :: (keycode : InputKeyCode) -> bool { 

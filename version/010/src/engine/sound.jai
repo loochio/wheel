@@ -3,6 +3,15 @@
 
 using JaiSound :: #import "Sound_Player";
 
+SYSTEM_SOUND :: EngineSystem.{
+	name = "sound",
+	proc_init 	= sound_init,
+	proc_deinit = sound_deinit,
+	proc_tick 	= sound_tick,
+	proc_render = (dt : float){},
+	flags = .RenderDisabled,
+};
+
 EngineSound :: struct {
 	mute := false;
 	music_stream : *Sound_Stream; //@TODO reimplment, disabled for now
@@ -20,10 +29,12 @@ SoundAsset :: struct {
 SOUNDS_EXT :: "sfxasset";
 
 sound_init :: () {
+	log("++ sound initialized");
 	JaiSound.sound_player_init(.{update_from_a_thread = true});
 }
 
 sound_deinit :: () {
+	log("-- sound deinitialized");
 	JaiSound.sound_player_shutdown();
 }
 

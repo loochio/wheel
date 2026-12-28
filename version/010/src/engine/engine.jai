@@ -23,6 +23,7 @@
 #load "sound.jai";
 #load "tilemap.jai";
 #load "input.jai";
+#load "terminal.jai";
 
 // Initial engine configs passed in when starting the main exe.
 //@TODO move this all to an engine.ini file
@@ -73,10 +74,33 @@ PLUGIN_% :: EnginePlugin.{
 	proc_deinit = %_deinit,
 	proc_tick   = %_tick,
 	proc_render = %_render,
-}; @plugin
+}; 
 END, to_upper_copy(name), name, name, name, name, name);
 }
 
+EngineSystemFlags :: enum {
+	None 			:: 0;
+	Active 			:: 1;
+	TickDisabled 	:: 1 << 1;
+	RenderDisabled	:: 1 << 2;
+}
+
+EngineSystem :: struct {
+	name : string; 
+	proc_init 	: EngineProc;
+	proc_deinit : EngineProc;
+	proc_tick 	: EngineProc_Tick;
+	proc_render : EngineProc_Tick;
+	flags := EngineSystemFlags.None;
+}
+
+systems : [] EngineSystem = [
+	SYSTEM_INPUT,
+	SYSTEM_SOUND,
+	SYSTEM_PATHS,
+	SYSTEM_ASSETS,
+	SYSTEM_TERMINAL,
+];
 
 // Application runtime state.
 EngineApp :: struct {
@@ -111,13 +135,11 @@ EngineApp :: struct {
 	// ui
 	font_factor := 0.025;
 	font_height := 0;
-
-	debug_ui_enabled := true;
 }
 app := EngineApp.{};
 
 engine_init :: (in_config : EngineConfig) {
-	log("Initializing ENGINE core\n");
+	log("+ ENGINE core Initializing\n");
 	cfg = in_config;
 
 	SDL_Init(SDL_INIT_VIDEO);
@@ -162,11 +184,12 @@ engine_init :: (in_config : EngineConfig) {
 	app.clear_color = cfg.clear_color;
 	app_resize_viewport();
 
-	// systems
-	paths_init();
-	sound_init();
-	assets_init();
-	terminal_init();
+	for systems {
+		if it.proc_init {
+			it.proc_init();
+		}
+	}
+
 	plugin_init_default();
 
 	winid := SDL_GetWindowID(window);
@@ -210,8 +233,13 @@ engine_init :: (in_config : EngineConfig) {
 		app.time_prev = time_now;
     	app.fps = 1.0 / app.time_dt;
 
-    	input_tick(app.time_dt);
-    	sound_tick(app.time_dt);
+    	for systems {
+    		if it.flags & EngineSystemFlags.TickDisabled != 0 continue;
+			if it.proc_tick {
+				it.proc_tick(app.time_dt);
+			}
+		}
+
    		app.active_plugin.proc_tick(app.time_dt);
 
 		// ~~~ rendering ~~~ 
@@ -219,6 +247,13 @@ engine_init :: (in_config : EngineConfig) {
         glClearColor(app.clear_color.x, app.clear_color.y, app.clear_color.z, app.clear_color.w);
         glClear(GL_COLOR_BUFFER_BIT);
         gfx_begin_frame(xx app.width, xx app.height);
+
+		for systems {
+			if it.flags & EngineSystemFlags.RenderDisabled != 0 continue;
+			if it.proc_render {
+				it.proc_render(app.time_dt);
+			}
+		}
 
         app.active_plugin.proc_render(app.time_dt);
 
@@ -235,9 +270,14 @@ engine_init :: (in_config : EngineConfig) {
 	}
 
 	log("- ENGINE deinit\n");
+
+	for systems {
+		if it.proc_deinit {
+			it.proc_deinit();
+		}
+	}
+
 	app.active_plugin.proc_deinit();
-	sound_deinit();
-	assets_deinit();
 
 	ImGui_ImplSdl_Shutdown();
     ImGui.DestroyContext(imgui_context);
@@ -303,6 +343,15 @@ vec_to_window :: (window_pos : Vector2) -> Vector2 {
 }
 
 // ~~~~~~~ Asset Management ~~~~~~~ 
+
+SYSTEM_ASSETS :: EngineSystem.{
+	name = "assets",
+	proc_init 	= assets_init,
+	proc_deinit = assets_deinit,
+	proc_tick 	= (dt : float){},
+	proc_render = (dt : float){},
+	flags = .TickDisabled | .RenderDisabled,
+};
 
 MAX_ASSETS_DEFAULT 	:: 1024;
 MAX_ASSETS_TEXTURES :: MAX_ASSETS_DEFAULT;
@@ -744,176 +793,4 @@ sprite_pause :: (sprite : *Sprite) {
 
 sprite_resume :: (sprite : *Sprite) {
 	sprite.playing = true;
-}
-
-// Moving this out of the main loop for readability
-debug_rendering :: () {
-	if !app.debug_ui_enabled return;
-
-	draw_text :: (line : s64, format_string: string, args: .. Any) {
-		text := tprint(format_string, ..args);
-
-		//@TODO SDL port
-		//text_width := prepare_text(app.font, text);
-		//text_x := app.width - text_width;
-	    //text_y := app.height - app.font.character_height * line;
-	    //draw_prepared_text(app.font, text_x, text_y, RED);
-	}
-	draw_text(1, "fps=%", formatFloat(app.fps, trailing_width=2));
-}
-
-// ~~~~~ Terminal ~~~~~
-
-TerminalCommand :: struct {
-	cmd : string;
-	proc : TerminalCmdProc;
-}
-
-EngineTerminal :: struct {
-	enabled := false;
-	cmds : [..] TerminalCommand;
-	prompt : string;
-	id : s64;
-
-	//@TODO SDL port
-	//auto_complete := Auto_Complete.{terminal_cmds_auto_complete, null};
-}
-terminal : EngineTerminal;
-
-TerminalCmdProc :: #type (args: .. Any);
-
-terminal_cmds_auto_complete :: (input: string, data: *void) -> (results: [] string, longest_match_length: int) {
-    results: [..] string;
-    longest_match_length := 0;
-	for terminal.cmds {
-        count := begins_with_count(it.cmd, input);
-        if count == input.count {
-            array_add(*results, it.cmd);
-            longest_match_length = max(longest_match_length, input.count);
-        }
-        longest_match_length = max(longest_match_length, count);
-    }
-    return results, longest_match_length;
-}
-
-// copied from GetRect/example.jai
-begins_with_count :: (str: string, prefix: string) -> int {
-    for 0..prefix.count-1 {
-        if it >= str.count return it;
-
-        ca := to_lower(str[it]);
-        cb := to_lower(prefix[it]);
-        if ca != cb return it;
-    }
-    return prefix.count;
-}
-
-terminal_register :: (cmd : string, proc : TerminalCmdProc) {
-	// skip duplicates
-	for terminal.cmds { 
-		if it.cmd == cmd 
-			return; 
-	}
-
-	result := TerminalCommand.{ cmd, proc };
-	array_add(*terminal.cmds, result);
-}
-
-terminal_unregister :: (cmd : string)
-{
-	//@TODO unregister + cleanup
-}
-
-terminal_init :: () {
-	#if !DEVELOPER return;
-
-	terminal_register("help", (args: .. Any) {
-		log("Registered Commands");
-		for terminal.cmds {
-			log("\t%\n", it.cmd);
-		}
-	});
-
-	terminal_register("plugin", (args: .. Any) { 
-		if args.count == 1 {
-			arg := args[0];
-			name := tprint("%", arg);
-			plugin_init(name); 
-		}
-	});
-
-	terminal_register("plugin_list", (args: .. Any) { 
-		log("Registered plugins:");
-		for cfg.plugins {
-			log("\t%", it.name);
-		}
-	});
-
-	terminal_register("assets_reload", (args: .. Any) { 
-		assets_deinit();
-		assets_init();
-	});
-
-	terminal_register("toggle_ui", (args: .. Any) { app.debug_ui_enabled = !app.debug_ui_enabled; });
-	terminal_register("mute", (args: .. Any) { sound_mute_toggle(); });
-	terminal_register("fps_limit", (args: .. Any) {  cfg.fps = ifx cfg.fps == -1 then 144 else -1; });
-
-}
-
-terminal_deinit :: () {
-	for terminal.cmds {
-		terminal_unregister(it.cmd);
-	}
-}
-
-terminal_render :: (dt : float) {
-	if input_is_pressed(.Tilde)  	{ 
-		terminal.enabled = !terminal.enabled;
-		terminal.id += 1;
-	}
-
-	if !terminal.enabled return;
-
-	/* @TODO SDL port
-	k := app.height * .1;
-	w := cast(float)app.width;
-	r := get_rect(0, 0, w, app.font.character_height*1.35);
-	text_theme := app.theme.text_input_theme;
-	text_theme.alignment = .Left;
-	text_theme.font = app.font;
-	action, input := text_input(r, 
-		terminal.prompt, 
-		*text_theme, 
-		identifier=terminal.id, 
-		input_action=.ACTIVATE, 
-		auto_complete=terminal.auto_complete);
-
-	// process console cheats
-	if action & .ENTERED  {
-		terminal.id += 1;
-		terminal.prompt = "";
-		found, cmd, args := split_from_left(input, " ");
-
-		//@TODO clean up the ugly duplicated code
-		//@OPTIMIZE faster lookup with a hash map
-		if found {
-			for terminal.cmds { 
-				if cmd == it.cmd {
-					it.proc(args); 
-					terminal.enabled = false;
-					break;
-				}
-			}
-		}
-		else {
-			for terminal.cmds { 
-				if input == it.cmd {
-					 it.proc(); 
-					 terminal.enabled = false;
-					 break;
-				}
-			}
-		}
-	}
-	*/
 }
