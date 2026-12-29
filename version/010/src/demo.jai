@@ -10,13 +10,11 @@ DemoState :: struct {
 demostate : DemoState;
 
 demo_init :: () {
-	log("++ Initializing DEMO from our plugin hook.");
 	demostate = .{};
 	gfx_texture_load_file(*demostate.texture, tprint("%/block.png", paths.asset));
 }
 
 demo_deinit :: () {
-	log("-- Deinitializing DEMO from our plugin hook.");
 	gfx_texture_destroy(*demostate.texture);
 }
 
@@ -40,17 +38,9 @@ demo_tick :: (dt : float) {
 	if input_is_pressed(.Up) 	log("move up");
 	if input_is_pressed(.Down) 	log("move down");
 
-	if input_is_down(.One) {
-		log("demo input: 1");
-	}
-
-	if input_is_pressed(.Two) {
-		log("demo input pressed: 2");
-	}
-
-	if input_is_released(.Three) {
-		log("demo input released: 3");
-	}
+	if input_is_down(.One) log("demo input: 1");
+	if input_is_pressed(.Two)  log("demo input pressed: 2");
+	if input_is_released(.Three) log("demo input released: 3");
 }
 
 demo_render :: (dt : float) {

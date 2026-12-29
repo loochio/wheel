@@ -5,7 +5,6 @@ SYSTEM_INPUT :: EngineSystem.{
 	proc_init 	= input_init,
 	proc_deinit = input_deinit,
 	proc_tick 	= input_tick,
-	proc_render = input_render,
 	flags = .RenderDisabled,
 };
 
@@ -181,7 +180,6 @@ input_sdl_to_keycode :: (sdlkey : SDL_Keycode) -> InputKeyCode {
 
 input_init :: () {}
 input_deinit :: () {}
-input_render :: (dt : float) { log("input rendeer"); }
 
 input_tick :: (dt : float) {
 	//@TODO SDL port

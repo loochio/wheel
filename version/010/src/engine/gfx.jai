@@ -92,7 +92,6 @@ END
 
 // Requires a current GL context with functions loaded (gl_load).
 gfx_init :: () {
-	log("++ gfx init");
 	gfxstate = .{};
 
 	if !gfx_shader_compile(*gfxstate.shader, GFX_VERTEX_SRC, GFX_FRAGMENT_SRC, "gfx_default") {
@@ -126,7 +125,6 @@ gfx_init :: () {
 }
 
 gfx_deinit :: () {
-	log("-- gfx deinit");
 	if !gfxstate.ready return;
 	gfx_texture_destroy(*gfxstate.white_texture);
 	glDeleteBuffers(1, *gfxstate.vbo);
@@ -139,16 +137,14 @@ gfx_tick :: (dt : float) {
 	if input_is_pressed(.F2) gfxstate.show_debug_info = !gfxstate.show_debug_info;
 
 	if gfxstate.show_debug_info {
-		if ImGui.Begin("gfx") {
-			ImGui.Text("fps: %", app.fps);
-			ImGui.Text("vsync: %", gfxstate.vsync);
+		ImGui.Begin("gfx");
+		ImGui.Text("fps: %", app.fps);
+		ImGui.Text("vsync: %", gfxstate.vsync);
 
-			if ImGui.Button("vsync toggle") {
-				gfx_set_vsync(!gfxstate.vsync);
-			}
-
-			ImGui.End();
+		if ImGui.Button("vsync toggle") {
+			gfx_set_vsync(!gfxstate.vsync);
 		}
+		ImGui.End();
 	}
 }
 

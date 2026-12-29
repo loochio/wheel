@@ -90,10 +90,10 @@ EngineSystem :: struct {
 }
 
 systems : [] EngineSystem = [
+	SYSTEM_PATHS,
 	SYSTEM_GFX,
 	SYSTEM_INPUT,
 	SYSTEM_SOUND,
-	SYSTEM_PATHS,
 	SYSTEM_ASSETS,
 	SYSTEM_TERMINAL,
 ];
@@ -167,6 +167,7 @@ engine_init :: (in_config : EngineConfig) {
 
 	for * systems {
 		if it.proc_init {
+			log("++ % init", it.name);
 			it.proc_init();
 		}
 		//@TODO flags
@@ -187,16 +188,12 @@ engine_init :: (in_config : EngineConfig) {
 
 	plugin_init_default();
 
-	winid := SDL_GetWindowID(window);
-
 	while !app.quit {
 		reset_temporary_storage();
 		input_frame_begin();
 
 		event: SDL_Event;
         while SDL_PollEvent(*event) {
-        	assert(event.window.windowID == winid);
-
             input_poll_sdl_event(*event);
         	ImGui_ImplSdl_ProcessEvent(*event);
 
@@ -271,6 +268,7 @@ engine_init :: (in_config : EngineConfig) {
 
 	for * systems {
 		if it.proc_deinit {
+			log("-- % deinit", it.name);
 			it.proc_deinit();
 		}
 		//@TODO runtime flags

@@ -8,7 +8,6 @@ SYSTEM_SOUND :: EngineSystem.{
 	proc_init 	= sound_init,
 	proc_deinit = sound_deinit,
 	proc_tick 	= sound_tick,
-	proc_render = (dt : float){},
 	flags = .RenderDisabled,
 };
 
@@ -29,12 +28,10 @@ SoundAsset :: struct {
 SOUNDS_EXT :: "sfxasset";
 
 sound_init :: () {
-	log("++ sound initialized");
 	JaiSound.sound_player_init(.{update_from_a_thread = true});
 }
 
 sound_deinit :: () {
-	log("-- sound deinitialized");
 	JaiSound.sound_player_shutdown();
 }
 

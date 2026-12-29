@@ -71,8 +71,6 @@ terminal_unregister :: (cmd : string)
 }
 
 terminal_init :: () {
-	log("++ terminal init");
-
 	terminal_register("help", (args: .. Any) {
 		log("Registered Commands");
 		for terminal.cmds {
@@ -102,12 +100,9 @@ terminal_init :: () {
 
 	terminal_register("mute", (args: .. Any) { sound_mute_toggle(); });
 	terminal_register("fps_limit", (args: .. Any) {  cfg.fps = ifx cfg.fps == -1 then 144 else -1; });
-
 }
 
 terminal_deinit :: () {
-	log("-- terminal deinit");
-
 	for terminal.cmds {
 		terminal_unregister(it.cmd);
 	}
@@ -141,7 +136,6 @@ terminal_tick :: (dt : float) {
 				plugin_init(it.name);
 			}
 		}
-
-		ImGui.End();
 	}
+	ImGui.End();
 }

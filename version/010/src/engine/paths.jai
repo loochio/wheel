@@ -4,8 +4,6 @@ SYSTEM_PATHS :: EngineSystem.{
 	name = "paths",
 	proc_init 	= paths_init,
 	proc_deinit = paths_deinit,
-	proc_tick 	= (dt : float){},
-	proc_render = (dt : float){},
 	flags = .TickDisabled | .RenderDisabled,
 };
 
@@ -18,8 +16,6 @@ EnginePaths :: struct {
 paths := EnginePaths.{};
 
 paths_init :: () {
-	log("++ paths initializing");
-
 	//@TODO lots to be desired here
 	// Folder names can be pulled from an .ini file.
 	// Create that folder if it does not exist
@@ -30,6 +26,4 @@ paths_init :: () {
 	paths.img = join(paths.asset, cfg.img_folder);
 }
 
-paths_deinit :: () {
-	log("++ paths deinitializing");
-}
+paths_deinit :: () {}
