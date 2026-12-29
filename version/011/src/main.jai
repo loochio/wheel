@@ -14,6 +14,7 @@ main_cfg := EngineConfig.{
 	
 	//startup_plugin = STARTUP_PLUGIN, // defined in build.jai
 	plugins = EnginePlugin.[
+		PLUGIN_NET,
 		PLUGIN_DEMO,
 	],
 };
@@ -24,3 +25,4 @@ main :: () {
 
 #load "engine/engine.jai";
 #load "demo.jai";
+#load "net.jai";

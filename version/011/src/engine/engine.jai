@@ -31,7 +31,7 @@ EngineConfig :: struct {
 	name : string = "Default";
 	window_x : s32 = 0;
 	window_y : s32 = 0;
-	window_width : s32 = 640; //@TODO remove
+	window_width : s32 = 640;
 	window_height : s32 = 480;
 	
 	aspect : float; 
@@ -146,7 +146,9 @@ engine_init :: (in_config : EngineConfig) {
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, xx SDL_GL_CONTEXT_PROFILE_CORE);
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-	window := SDL_CreateWindow("Engine SDL", 
+	winname := to_c_string(cfg.name);
+	defer free(winname);
+	window := SDL_CreateWindow(winname, 
 		cfg.window_x, //SDL_WINDOWPOS_CENTERED, 
 		cfg.window_y, //SDL_WINDOWPOS_CENTERED, 
 		cfg.window_width, cfg.window_height, 

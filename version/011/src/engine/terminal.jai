@@ -119,11 +119,14 @@ terminal_tick :: (dt : float) {
 
 	if ImGui.Begin("Terminal") {
 		// terminal commands
-		for terminal.cmds {
-			str := temp_c_string(it.cmd);
-			if ImGui.Button(str) {
-				it.proc();
+		if ImGui.TreeNode("Commands") {
+			for terminal.cmds {
+				str := temp_c_string(it.cmd);
+				if ImGui.Button(str) {
+					it.proc();
+				}
 			}
+			ImGui.TreePop();
 		}
 
 		// plugins
