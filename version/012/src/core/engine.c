@@ -1,6 +1,10 @@
 //engine.c
 
 #include "engine.h"
+#include "net.h"
+
+#define SYSTEM_COUNT 1
+EngineSystem systems[SYSTEM_COUNT];
 
 int engine_init(EngineConfig config)
 {
@@ -25,6 +29,18 @@ int engine_init(EngineConfig config)
 		return 1;
 	}
 
+	// System inits
+	systems[0] = SYSTEM_NET;
+	for (int idx = 0; idx < SYSTEM_COUNT; ++idx)
+	{
+		EngineSystem* system = &systems[idx];
+		printf("++ System init [%s]\n", system->name);
+		if (system->proc_init)
+		{
+			system->proc_init();
+		}
+	}
+
 	bool quit = false;
 	while(!quit) 
 	{
@@ -44,6 +60,17 @@ int engine_init(EngineConfig config)
 	}
 
 	printf("- Engine core deinit\n");
+
+	// System deinits
+	for (int idx = 0; idx < SYSTEM_COUNT; ++idx)
+	{
+		EngineSystem* system = &systems[idx];
+		printf("-- System deinit [%s]\n", system->name);
+		if (system->proc_deinit)
+		{
+			system->proc_deinit();
+		}
+	}
 
 	SDL_DestroyWindow(window);
 	SDL_Quit();

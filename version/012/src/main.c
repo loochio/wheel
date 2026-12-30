@@ -22,10 +22,11 @@ EngineConfig cfg := EngineConfig.{
 };
 */
 
+EngineConfig cfg = {
+	.name = "cwheel",
+};
+
 int main(void) 
 {
-	EngineConfig cfg;
-	cfg.name = "cwheel";
-	int ret = engine_init(cfg);
-	return ret;
+	return engine_init(cfg);
 }
