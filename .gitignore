@@ -6,3 +6,6 @@ builds
 *.pdb
 art
 version/*/imgui.ini
+
+#ignore llm skills for now
+.opencode
