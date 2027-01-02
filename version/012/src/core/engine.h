@@ -5,11 +5,17 @@
 
 #include <stdio.h>
 #include <stdbool.h>
+#include <assert.h>
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_image.h>
 
 typedef struct EngineConfig
 {
 	const char* name;
+	int window_x;
+	int window_y;
+	int window_w;
+	int window_h;
 } EngineConfig;
 
 typedef void (*EngineProc)(void);
