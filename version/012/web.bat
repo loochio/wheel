@@ -3,7 +3,7 @@ setlocal
 
 cd /d "%~dp0"
 
-set "SRC=src/main.c src/core/engine.c src/core/net.c"
+set "SRC=src/main.c src/core/engine.c src/core/gfx.c"
 set "OUTDIR=build\web"
 set "OUT=%OUTDIR%\index.html"
 

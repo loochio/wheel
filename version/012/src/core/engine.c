@@ -1,29 +1,33 @@
 //engine.c
 
 #include "engine.h"
-#include "net.h"
+#include "gfx.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
 
-#define SYSTEM_COUNT 1
-EngineSystem systems[SYSTEM_COUNT];
+
+//@TODO figure out a better code gen solution for registering new systems
+#define SYSTEM_LIST(X) \
+	X(gfx)
+
+#define ADD_SYSTEM(id) &system_##id,
+
+static const EngineSystem* systems[] = {
+	SYSTEM_LIST(ADD_SYSTEM)
+};
+#define SYSTEM_COUNT (sizeof(systems) / sizeof(systems[0]))
+
+
 
 static SDL_Window* window;
 static SDL_Renderer* renderer;
 
-static bool quit = false;
-
-
-typedef struct Texture
-{
-	int width;
-	int height;
-	SDL_Texture* texture;
-} Texture;
-
+//@TODO temp static definition, we'll move this to a memory pool eventually
 static Texture tex0;
+
+static bool quit = false;
 
 
 static void engine_frame(void)
@@ -93,10 +97,9 @@ int engine_init(EngineConfig config)
 	SDL_QueryTexture(tex0.texture, NULL, NULL, &tex0.width, &tex0.height);
 
 	// System inits
-	systems[0] = SYSTEM_NET;
-	for (int idx = 0; idx < SYSTEM_COUNT; ++idx)
+	for (uint32_t idx = 0; idx < SYSTEM_COUNT; ++idx)
 	{
-		EngineSystem* system = &systems[idx];
+		const EngineSystem* system = systems[idx];
 		printf("++ System init [%s]\n", system->name);
 		if (system->proc_init)
 		{
@@ -106,6 +109,8 @@ int engine_init(EngineConfig config)
 
 #ifdef __EMSCRIPTEN__
 	emscripten_set_main_loop(engine_frame, 0, 1);
+
+	//@TODO is this correct to return here without a proper shutdown?
 	return 0;
 #endif
 
@@ -117,9 +122,9 @@ int engine_init(EngineConfig config)
 	printf("- Engine core deinit\n");
 
 	// System deinits
-	for (int idx = 0; idx < SYSTEM_COUNT; ++idx)
+	for (uint32_t idx = 0; idx < SYSTEM_COUNT; ++idx)
 	{
-		EngineSystem* system = &systems[idx];
+		const EngineSystem* system = systems[idx];
 		printf("-- System deinit [%s]\n", system->name);
 		if (system->proc_deinit)
 		{
